@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Phiếu Chấm Công DAT</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Tahoma,sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:20px}
+.card{background:#fff;border-radius:16px;padding:32px;max-width:720px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.2);margin:20px 0}
+h1{font-size:22px;color:#1a202c;margin-bottom:6px}
+.subtitle{color:#718096;font-size:14px;margin-bottom:24px}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;margin-bottom:28px;background:#f7fafc;border-radius:12px;padding:4px}
+.tab-btn{flex:1;padding:10px 16px;border:none;background:none;font-size:14px;font-weight:600;cursor:pointer;color:#718096;border-radius:8px;transition:all .2s}
+.tab-btn.active{background:#fff;color:#667eea;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+
+/* Form */
+.form-row{display:flex;gap:12px;margin-bottom:12px}
+.form-group{flex:1}
+.form-group label{display:block;font-size:12px;font-weight:600;color:#4a5568;margin-bottom:4px;text-transform:uppercase;letter-spacing:.3px}
+.form-group input,.form-group select{width:100%;padding:9px 11px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;outline:none;transition:border .2s;color:#2d3748}
+.form-group input:focus,.form-group select:focus{border-color:#667eea}
+
+/* Shift selector */
+.shift-label{font-size:12px;font-weight:600;color:#4a5568;text-transform:uppercase;letter-spacing:.3px;margin-bottom:8px;display:block}
+.shift-options{display:flex;gap:10px;margin-bottom:16px}
+.shift-option{flex:1}
+.shift-option input{display:none}
+.shift-option label{display:block;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;cursor:pointer;font-size:13px;font-weight:700;color:#4a5568;transition:all .2s;text-align:center}
+.shift-option label .sub{font-size:11px;font-weight:400;color:#a0aec0;margin-top:3px}
+.shift-option input:checked+label{border-color:#667eea;background:#ebf4ff;color:#5a67d8}
+.shift-option input:checked+label .sub{color:#7f9cf5}
+.shift-option label:hover{border-color:#c3d6fb}
+
+/* Drop zone */
+.drop-zone{border:2px dashed #cbd5e0;border-radius:10px;padding:36px 20px;text-align:center;cursor:pointer;transition:all .2s;background:#f7fafc}
+.drop-zone:hover,.drop-zone.drag-over{border-color:#667eea;background:#ebf4ff}
+.drop-zone .icon{font-size:40px;margin-bottom:10px}
+.drop-zone p{color:#4a5568;font-size:14px}
+.drop-zone .hint{font-size:12px;color:#a0aec0;margin-top:4px}
+
+/* Preview */
+.preview{margin-top:16px;background:#f7fafc;border-radius:10px;padding:16px;display:none}
+.preview-title{font-size:13px;font-weight:600;color:#276749;margin-bottom:10px}
+.emp-list{list-style:none;max-height:200px;overflow-y:auto}
+.emp-list li{font-size:13px;padding:5px 0;border-bottom:1px solid #edf2f7;display:flex;align-items:center;gap:8px;color:#4a5568}
+.emp-list li:last-child{border-bottom:none}
+
+/* Badge */
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap}
+.badge-id{background:#ebf8ff;color:#2b6cb0}
+.badge-dept{background:#faf5ff;color:#553c9a}
+
+/* Calendar */
+.cal-header-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-counts{font-size:13px;font-weight:600}
+.work-c{color:#276749}
+.off-c{color:#c53030}
+.cal-hint{font-size:11px;color:#a0aec0}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.cal-th{text-align:center;font-size:11px;font-weight:700;padding:5px 0;color:#718096}
+.cal-th.cn-th{color:#e53e3e}
+.cal-day{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border-radius:8px;cursor:pointer;transition:background .12s,border .12s;border:2px solid transparent;user-select:none}
+.cal-day.work{background:#c6f6d5;color:#22543d;border-color:#9ae6b4}
+.cal-day.work:hover{background:#9ae6b4}
+.cal-day.off{background:#fff5f5;color:#c53030;border-color:#fed7d7}
+.cal-day.off:hover{background:#fed7d7}
+.cal-day.cn{background:#edf2f7;color:#a0aec0;cursor:default;border-color:#e2e8f0}
+.cal-day.empty{background:none;cursor:default;border:none}
+.cal-legend{display:flex;gap:14px;font-size:11px;color:#718096;margin-top:8px}
+.cal-legend span{display:flex;align-items:center;gap:5px}
+.ldot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.cal-section{margin-bottom:16px}
+
+/* Work days input row */
+.wd-row{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.wd-row label{font-size:12px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
+.wd-input{width:76px;padding:8px;border:2px solid #667eea;border-radius:8px;font-size:18px;font-weight:700;text-align:center;color:#5a67d8;outline:none}
+.wd-hint{font-size:12px;color:#a0aec0}
+
+/* Divider */
+.divider{height:1px;background:#e2e8f0;margin:18px 0}
+.section-title{font-size:12px;font-weight:700;color:#4a5568;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px}
+
+/* Manual emp list */
+.m-emp-item{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#f7fafc;border-radius:8px;margin-bottom:6px;border:1px solid #e2e8f0}
+.m-emp-item .ename{flex:1;font-size:13px;font-weight:600;color:#2d3748}
+.m-emp-item .einfo{font-size:12px;color:#718096}
+.btn-rm{background:none;border:none;color:#c53030;cursor:pointer;font-size:18px;line-height:1;padding:0 2px;opacity:.6}
+.btn-rm:hover{opacity:1}
+.btn-edit{background:none;border:none;cursor:pointer;font-size:15px;line-height:1;padding:0 4px;opacity:.6}
+.btn-edit:hover{opacity:1}
+
+/* Buttons */
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px;border:none;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;margin-top:12px;transition:all .2s}
+.btn-primary{background:#667eea;color:#fff}
+.btn-primary:hover:not(:disabled){background:#5a67d8;transform:translateY(-1px);box-shadow:0 4px 12px rgba(102,126,234,.4)}
+.btn-outline{background:#fff;color:#667eea;border:2px solid #667eea}
+.btn-outline:hover{background:#ebf4ff}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+
+/* Status */
+.status{margin-top:14px;font-size:14px;text-align:center;padding:10px 14px;border-radius:8px;display:none;line-height:1.5}
+.status.err{background:#fff5f5;color:#c53030;display:block}
+.status.ok{background:#f0fff4;color:#276749;display:block}
+.status.load{background:#ebf8ff;color:#2b6cb0;display:block}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>📋 Xuất Phiếu Chấm Công LHH</h1>
+  <p class="subtitle">Tạo phiếu chấm công chi tiết từ Excel hoặc nhập thủ công.</p>
+
+  <div class="tabs">
+    <button class="tab-btn active" id="tbtn-upload" onclick="switchTab('upload')">📂 Upload Excel</button>
+    <button class="tab-btn"        id="tbtn-manual" onclick="switchTab('manual')">✏️ Nhập thông tin </button>
+  </div>
+
+  <!-- ══ TAB UPLOAD ══════════════════════════════════════════ -->
+  <div id="tab-upload">
+    <div class="drop-zone" id="dz" onclick="document.getElementById('fi').click()">
+      <div class="icon">📂</div>
+      <p><strong>Nhấn để chọn file</strong> hoặc kéo thả vào đây</p>
+      <p class="hint">File .xlsx bảng tổng hợp công tháng</p>
+    </div>
+    <input type="file" id="fi" accept=".xlsx" style="display:none">
+
+    <div class="preview" id="preview">
+      <div class="preview-title" id="previewTitle"></div>
+      <ul class="emp-list" id="empList"></ul>
+    </div>
+
+    <div id="uploadExtra" style="display:none">
+      <div class="divider"></div>
+      <span class="shift-label">⏰ Khung giờ làm việc</span>
+      <div class="shift-options">
+        <div class="shift-option">
+          <input type="radio" name="uShift" id="us1" value="7h30" checked>
+          <label for="us1">7:30 – 16:30<div class="sub">Vào 07:20–07:29 · Ra 16:30–16:40</div></label>
+        </div>
+        <div class="shift-option">
+          <input type="radio" name="uShift" id="us2" value="8h00">
+          <label for="us2">8:00 – 17:00<div class="sub">Vào 07:50–07:59 · Ra 17:00–17:10</div></label>
+        </div>
+      </div>
+      <button class="btn btn-primary" id="genBtn" onclick="generateUpload()">🖨️ Tạo &amp; Tải phiếu chấm công</button>
+    </div>
+    <div class="status" id="uSt"></div>
+  </div>
+
+  <!-- ══ TAB MANUAL ══════════════════════════════════════════ -->
+  <div id="tab-manual" style="display:none">
+
+    <!-- Tháng / Năm -->
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tháng</label>
+        <select id="mMonth" onchange="onMetaChange()">
+          <option value="1">Tháng 1</option><option value="2">Tháng 2</option>
+          <option value="3">Tháng 3</option><option value="4">Tháng 4</option>
+          <option value="5">Tháng 5</option><option value="6">Tháng 6</option>
+          <option value="7">Tháng 7</option><option value="8">Tháng 8</option>
+          <option value="9">Tháng 9</option><option value="10">Tháng 10</option>
+          <option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Năm</label>
+        <input type="number" id="mYear" min="2020" max="2035" onchange="onMetaChange()">
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="section-title">Thông tin nhân viên</div>
+
+    <div class="form-row">
+      <div class="form-group" style="flex:2">
+        <label>Họ và tên *</label>
+        <input type="text" id="mName" placeholder="Tên nhân viên">
+      </div>
+      <div class="form-group">
+        <label>Mã nhân viên</label>
+        <input type="text" id="mMsnv" placeholder="L00001">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Bộ phận</label>
+        <input type="text" id="mDept" placeholder="Phòng IT">
+      </div>
+    </div>
+
+    <!-- Khung giờ -->
+    <span class="shift-label">⏰ Khung giờ làm việc</span>
+    <div class="shift-options">
+      <div class="shift-option">
+        <input type="radio" name="mShift" id="ms1" value="7h30" checked>
+        <label for="ms1">7:30 – 16:30<div class="sub">Vào 07:20–07:29 · Ra 16:30–16:40</div></label>
+      </div>
+      <div class="shift-option">
+        <input type="radio" name="mShift" id="ms2" value="8h00">
+        <label for="ms2">8:00 – 17:00<div class="sub">Vào 07:50–07:59 · Ra 17:00–17:10</div></label>
+      </div>
+    </div>
+
+    <!-- Số ngày công -->
+    <div class="wd-row">
+      <label>Số ngày công:</label>
+      <input type="number" class="wd-input" id="mWd" min="0" max="31" placeholder="0" oninput="onWdChange()">
+      <span class="wd-hint" id="wdHint"></span>
+    </div>
+
+    <!-- Lịch -->
+    <div class="cal-section">
+      <div class="cal-header-row">
+        <div class="cal-counts">
+          <span class="work-c" id="calWork">0 ngày làm</span>
+          &nbsp;·&nbsp;
+          <span class="off-c" id="calOff">0 ngày nghỉ</span>
+        </div>
+        <span class="cal-hint">Click để bật / tắt ngày</span>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-legend">
+        <span><span class="ldot" style="background:#9ae6b4;border:1.5px solid #68d391"></span>Đi làm</span>
+        <span><span class="ldot" style="background:#fed7d7;border:1.5px solid #fc8181"></span>Nghỉ</span>
+        <span><span class="ldot" style="background:#edf2f7;border:1.5px solid #cbd5e0"></span>Chủ nhật</span>
+      </div>
+    </div>
+
+    <button class="btn btn-outline" onclick="addEmp()">➕ Thêm vào danh sách</button>
+
+    <!-- Danh sách đã thêm -->
+    <div id="mEmpSection" style="display:none">
+      <div class="divider"></div>
+      <div class="section-title">Danh sách (<span id="mEmpCount">0</span> nhân viên)</div>
+      <div id="mEmpList"></div>
+      <button class="btn btn-primary" onclick="generateManual()">🖨️ Tạo &amp; Tải phiếu chấm công</button>
+    </div>
+
+    <div class="status" id="mSt"></div>
+  </div>
+</div>
+
+<script>
+// ═══ STATE ═════════════════════════════════════════════════════════
+let EMP=[], META={};
+let manEmps=[];
+let calSt={};    // day → 'work'|'off'|'cn'
+
+const DOW_VN=['CN','T2','T3','T4','T5','T6','T7'];
+const getDow=(y,m,d)=>DOW_VN[new Date(y,m-1,d).getDay()];
+
+// ═══ TABS ══════════════════════════════════════════════════════════
+function switchTab(t){
+  ['upload','manual'].forEach(id=>{
+    document.getElementById('tab-'+id).style.display=id===t?'':'none';
+    document.getElementById('tbtn-'+id).classList.toggle('active',id===t);
+  });
+}
+
+// ═══ STATUS ════════════════════════════════════════════════════════
+function setSt(id,msg,cls){const e=document.getElementById(id);e.className='status '+(cls||'');e.innerHTML=msg}
+
+// ═══ UPLOAD TAB ════════════════════════════════════════════════════
+const dz=document.getElementById('dz');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over')});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
+dz.addEventListener('drop',e=>{
+  e.preventDefault();dz.classList.remove('drag-over');
+  const f=e.dataTransfer.files[0];
+  if(f)readFile(f);
+});
+document.getElementById('fi').addEventListener('change',function(){if(this.files[0])readFile(this.files[0])});
+
+function readFile(file){
+  setSt('uSt','⏳ Đang đọc file...','load');
+  document.getElementById('preview').style.display='none';
+  document.getElementById('uploadExtra').style.display='none';
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',raw:true,cellDates:false});
+      const res=parseInput(wb);
+      EMP=res.employees;META=res.meta;
+      if(!EMP.length){setSt('uSt','⚠️ Không đọc được nhân viên. Kiểm tra format file.','err');return}
+      showPreview();
+      setSt('uSt','','');
+    }catch(err){setSt('uSt','❌ Lỗi: '+err.message,'err');console.error(err)}
+  };
+  r.readAsArrayBuffer(file);
+}
+
+function showPreview(){
+  const{month,year}=META;
+  document.getElementById('previewTitle').innerHTML=`✅ Đọc được <strong>${EMP.length} nhân viên</strong> — Tháng ${month}/${year}`;
+  document.getElementById('empList').innerHTML=EMP.map((e,i)=>
+    `<li><span style="color:#a0aec0;min-width:22px">${i+1}.</span>
+     <span class="badge badge-id">${e.msnv}</span>
+     <span style="flex:1">${e.name}</span>
+     <span class="badge badge-dept">${e.dept}</span></li>`
+  ).join('');
+  document.getElementById('preview').style.display='block';
+  document.getElementById('uploadExtra').style.display='block';
+}
+
+function generateUpload(){
+  const btn=document.getElementById('genBtn');
+  const shift=document.querySelector('input[name="uShift"]:checked').value;
+  btn.disabled=true;
+  setSt('uSt','⏳ Đang tạo phiếu...','load');
+  setTimeout(()=>{
+    try{
+      const wb=XLSX.utils.book_new();
+      const seen={};
+      for(const emp of EMP){
+        const base=emp.name.replace(/[\\/*?\[\]:]/g,'').substring(0,28);
+        const idx=(seen[base]=(seen[base]||0)+1);
+        XLSX.utils.book_append_sheet(wb,makeSlip(emp,META.month,META.year,shift),idx===1?base:`${base}(${idx})`);
+      }
+      const m=String(META.month).padStart(2,'0');
+      XLSX.writeFile(wb,`phieu_cham_cong_T${m}_${META.year}.xlsx`);
+      setSt('uSt',`✅ Đã tạo <strong>${EMP.length} phiếu</strong> — file đã tải xuống!`,'ok');
+    }catch(err){setSt('uSt','❌ Lỗi: '+err.message,'err')}
+    btn.disabled=false;
+  },80);
+}
+
+// ═══ PARSE INPUT ═══════════════════════════════════════════════════
+function parseInput(wb){
+  const ws=wb.Sheets[wb.SheetNames[0]];
+  const range=XLSX.utils.decode_range(ws['!ref']);
+  const cv=(r,c)=>{const cell=ws[XLSX.utils.encode_cell({r,c})];return cell?cell.v:null};
+
+  let month=null,year=null;
+  for(let r=0;r<8;r++)for(let c=0;c<6;c++){
+    const v=cv(r,c);
+    if(v==='Tháng'||v==='tháng')month=parseInt(cv(r,c+1));
+    if(v==='Năm'  ||v==='năm'  )year =parseInt(cv(r,c+1));
+    if(typeof v==='string'&&v.includes('THÁNG')){
+      const m=v.match(/THÁNG\s*(\d{1,2})[.\-\/\s]+(\d{4})/i);
+      if(m){month=parseInt(m[1]);year=parseInt(m[2])}
+    }
+  }
+
+  // Tìm cột ngày từ hàng "Thứ" (T4,T5...CN) — không dùng date-parsing (tránh lỗi timezone)
+  const DOW_SET=new Set(['T2','T3','T4','T5','T6','T7','CN']);
+  let firstDayCol=-1;
+  for(let c=3;c<=Math.min(range.e.c,15);c++){
+    for(const tr of[8,7]){
+      const v=cv(tr,c);
+      if(v&&DOW_SET.has(String(v).trim())){firstDayCol=c;break}
+    }
+    if(firstDayCol>=0)break;
+  }
+
+  const nDays=(month&&year)?new Date(year,month,0).getDate():30;
+  const dayToCol={};
+  if(firstDayCol>=0)for(let d=1;d<=nDays;d++)dayToCol[d]=firstDayCol+d-1;
+
+  const employees=[];
+  let dept='NHÂN VIÊN';
+  const SKIP=new Set(['Ban Giám đốc','Phòng Nhân sự','Kí tên','(Duyệt)','NHÂN VIÊN']);
+
+  for(let r=9;r<=range.e.r;r++){
+    const stt=cv(r,0),msnv=cv(r,1),name=cv(r,2);
+    if(!stt&&!msnv&&name&&typeof name==='string'){
+      const txt=name.trim();
+      if(txt&&!SKIP.has(txt))dept=txt;
+      continue;
+    }
+    if(!stt||!msnv||!name||isNaN(parseInt(stt)))continue;
+    const daily={};
+    for(let d=1;d<=nDays;d++){
+      const col=dayToCol[d];
+      const cell=col!==undefined?ws[XLSX.utils.encode_cell({r,c:col})]:null;
+      daily[d]=cell?cell.v:null;
+    }
+    employees.push({msnv:String(msnv).trim(),name:String(name).trim(),dept,daily});
+  }
+  return{employees,meta:{month,year}};
+}
+
+// ═══ MANUAL TAB ════════════════════════════════════════════════════
+function getMeta(){
+  return{month:parseInt(document.getElementById('mMonth').value),
+         year :parseInt(document.getElementById('mYear').value)};
+}
+
+function onMetaChange(){
+  const meta=getMeta(),wd=parseInt(document.getElementById('mWd').value)||0;
+  initCal(meta,wd);
+  updateHint(meta);
+}
+
+function onWdChange(){
+  const meta=getMeta(),wd=Math.max(0,parseInt(document.getElementById('mWd').value)||0);
+  initCal(meta,wd);
+}
+
+function updateHint(meta){
+  const{month,year}=meta,nDays=new Date(year,month,0).getDate();
+  let mx=0;
+  for(let d=1;d<=nDays;d++)if(getDow(year,month,d)!=='CN')mx++;
+  document.getElementById('wdHint').textContent=`(tối đa ${mx} ngày trong tháng)`;
+}
+
+// Phân bổ ngày: lấy từ đầu tháng, né Chủ nhật
+function initCal(meta,workDays){
+  const{month,year}=meta,nDays=new Date(year,month,0).getDate();
+  calSt={};let filled=0;
+  for(let d=1;d<=nDays;d++){
+    const dw=getDow(year,month,d);
+    if(dw==='CN')calSt[d]='cn';
+    else if(filled<workDays){calSt[d]='work';filled++}
+    else calSt[d]='off';
+  }
+  renderCal(meta);
+}
+
+function renderCal(meta){
+  const{month,year}=meta,nDays=new Date(year,month,0).getDate();
+  // T2=col0...CN=col6 | JS getDay(): 0=Sun,1=Mon,...,6=Sat
+  const jsToCol=[6,0,1,2,3,4,5];
+  const offset=jsToCol[new Date(year,month-1,1).getDay()];
+
+  let html='';
+  for(const[lbl,cls]of[['T2',''],['T3',''],['T4',''],['T5',''],['T6',''],['T7',''],['CN','cn-th']])
+    html+=`<div class="cal-th ${cls}">${lbl}</div>`;
+  for(let i=0;i<offset;i++)html+='<div class="cal-day empty"></div>';
+  for(let d=1;d<=nDays;d++){
+    const s=calSt[d]||'off';
+    html+=`<div class="cal-day ${s}" id="cd${d}" onclick="toggleDay(${d})">${d}</div>`;
+  }
+  document.getElementById('calGrid').innerHTML=html;
+  updateCalCounts();
+}
+
+function toggleDay(d){
+  if(calSt[d]==='cn')return;
+  calSt[d]=calSt[d]==='work'?'off':'work';
+  const el=document.getElementById('cd'+d);
+  if(el)el.className='cal-day '+calSt[d];
+  updateCalCounts();
+  // Sync input
+  document.getElementById('mWd').value=Object.values(calSt).filter(v=>v==='work').length;
+}
+
+function updateCalCounts(){
+  const vals=Object.values(calSt);
+  const wc=vals.filter(v=>v==='work').length,oc=vals.filter(v=>v==='off').length;
+  document.getElementById('calWork').textContent=wc+' ngày làm';
+  document.getElementById('calOff' ).textContent=oc+' ngày nghỉ';
+}
+
+function addEmp(){
+  const meta=getMeta();
+  const name=document.getElementById('mName').value.trim();
+  const msnv=document.getElementById('mMsnv').value.trim()||'-';
+  const dept=document.getElementById('mDept').value.trim()||'NHÂN VIÊN';
+  const shift=document.querySelector('input[name="mShift"]:checked').value;
+  if(!name){setSt('mSt','⚠️ Nhập họ tên nhân viên trước.','err');return}
+
+  const nDays=new Date(meta.year,meta.month,0).getDate();
+  const daily={};
+  for(let d=1;d<=nDays;d++)daily[d]=calSt[d]==='work'?8:null;
+
+  const wc=Object.values(calSt).filter(v=>v==='work').length;
+  manEmps.push({msnv,name,dept,shift,daily,meta});
+  renderManList();
+  document.getElementById('mEmpSection').style.display='';
+
+  // Reset form nhân viên (giữ tháng/năm/bộ phận/khung giờ)
+  document.getElementById('mName').value='';
+  document.getElementById('mMsnv').value='';
+  document.getElementById('mWd').value='';
+  initCal(meta,0);
+  setSt('mSt',`✅ Đã thêm <strong>${name}</strong> — ${wc} ngày công.`,'ok');
+}
+
+function renderManList(){
+  document.getElementById('mEmpCount').textContent=manEmps.length;
+  const shiftTxt=s=>s==='8h00'?'8:00–17:00':'7:30–16:30';
+  document.getElementById('mEmpList').innerHTML=manEmps.map((e,i)=>{
+    const wc=Object.values(e.daily).filter(v=>v===8).length;
+    return`<div class="m-emp-item" id="emp-item-${i}">
+      <span class="badge badge-id">${e.msnv}</span>
+      <span class="ename">${e.name}</span>
+      <span class="einfo">${e.dept} · ${wc} ngày · ${shiftTxt(e.shift)}</span>
+      <button class="btn-edit" onclick="editEmp(${i})" title="Sửa">✏️</button>
+      <button class="btn-rm"   onclick="removeEmp(${i})" title="Xóa">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function editEmp(i){
+  const e=manEmps[i];
+  // Đổ dữ liệu lại form
+  document.getElementById('mMonth').value=e.meta.month;
+  document.getElementById('mYear' ).value=e.meta.year;
+  document.getElementById('mName' ).value=e.name;
+  document.getElementById('mMsnv' ).value=e.msnv==='-'?'':e.msnv;
+  document.getElementById('mDept' ).value=e.dept;
+  document.querySelector(`input[name="mShift"][value="${e.shift}"]`).checked=true;
+
+  // Khôi phục lịch từ daily
+  const{month,year}=e.meta,nDays=new Date(year,month,0).getDate();
+  calSt={};
+  for(let d=1;d<=nDays;d++){
+    const dw=getDow(year,month,d);
+    if(dw==='CN')calSt[d]='cn';
+    else calSt[d]=e.daily[d]===8?'work':'off';
+  }
+  renderCal({month,year});
+  const wc=Object.values(e.daily).filter(v=>v===8).length;
+  document.getElementById('mWd').value=wc;
+  updateHint({month,year});
+
+  // Xóa khỏi danh sách
+  manEmps.splice(i,1);
+  if(!manEmps.length)document.getElementById('mEmpSection').style.display='none';
+  else renderManList();
+
+  setSt('mSt',`✏️ Đang sửa <strong>${e.name}</strong> — chỉnh xong nhấn "Thêm vào danh sách".`,'load');
+  document.getElementById('mName').focus();
+  // Cuộn lên form
+  document.getElementById('mName').scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+function removeEmp(i){
+  manEmps.splice(i,1);
+  if(!manEmps.length)document.getElementById('mEmpSection').style.display='none';
+  else renderManList();
+}
+
+function generateManual(){
+  if(!manEmps.length){setSt('mSt','⚠️ Chưa có nhân viên nào.','err');return}
+  setSt('mSt','⏳ Đang tạo phiếu...','load');
+  setTimeout(()=>{
+    try{
+      const wb=XLSX.utils.book_new();
+      const seen={};
+      const{month,year}=manEmps[0].meta;
+      for(const emp of manEmps){
+        const base=emp.name.replace(/[\\/*?\[\]:]/g,'').substring(0,28);
+        const idx=(seen[base]=(seen[base]||0)+1);
+        XLSX.utils.book_append_sheet(wb,makeSlip(emp,emp.meta.month,emp.meta.year,emp.shift),idx===1?base:`${base}(${idx})`);
+      }
+      const m=String(month).padStart(2,'0');
+      XLSX.writeFile(wb,`phieu_cham_cong_T${m}_${year}.xlsx`);
+      setSt('mSt',`✅ Đã tạo <strong>${manEmps.length} phiếu</strong> — file đã tải xuống!`,'ok');
+    }catch(err){setSt('mSt','❌ Lỗi: '+err.message,'err')}
+  },80);
+}
+
+// ═══ MAKE SLIP ═════════════════════════════════════════════════════
+function makeSlip(emp,month,year,shift){
+  shift=shift||'7h30';
+  const nDays=new Date(year,month,0).getDate();
+
+  const randTime=()=>{
+    if(shift==='8h00'){
+      return[`07:${String(50+Math.floor(Math.random()*10)).padStart(2,'0')}`,
+             `17:${String(Math.floor(Math.random()*11)).padStart(2,'0')}`];
+    }
+    return[`07:${String(20+Math.floor(Math.random()*10)).padStart(2,'0')}`,
+           `16:${String(30+Math.floor(Math.random()*11)).padStart(2,'0')}`];
+  };
+
+  const isWork=v=>{
+    if(v===null||v===undefined)return false;
+    const n=typeof v==='number'?v:parseFloat(String(v).trim());
+    return!isNaN(n)&&n>0;
+  };
+
+  let wDays=0,wHrs=0,pn=0,l=0;
+  for(let d=1;d<=nDays;d++){
+    const v=emp.daily[d],s=v!=null?String(v).trim():'';
+    if(isWork(v)){wDays++;wHrs+=8}
+    else if(s==='PN')pn++;
+    else if(s==='L') l++;
+  }
+
+  const BRD={top:{style:'thin',color:{rgb:'000000'}},bottom:{style:'thin',color:{rgb:'000000'}},left:{style:'thin',color:{rgb:'000000'}},right:{style:'thin',color:{rgb:'000000'}}};
+  const CTR={horizontal:'center',vertical:'center',wrapText:true};
+  const LEFT={horizontal:'left',vertical:'center'};
+  const B={bold:true};
+  const S={
+    title:{font:{bold:true,sz:13},alignment:CTR},
+    info :{font:{bold:true,sz:11},alignment:LEFT},
+    hdr  :{font:B,alignment:CTR,border:BRD},
+    hdrL :{font:B,alignment:LEFT},
+    val  :{alignment:CTR,border:BRD},
+    cn   :{fill:{fgColor:{rgb:'C0C0C0'}},alignment:CTR,border:BRD},
+  };
+
+  const ws={},mg=[];
+  const sc=(r,c,v,s)=>{ws[XLSX.utils.encode_cell({r,c})]={v:v??'',t:typeof v==='number'?'n':'s',s:s||{}}};
+  const m=(r1,c1,r2,c2)=>mg.push({s:{r:r1,c:c1},e:{r:r2,c:c2}});
+
+  m(0,0,0,15); sc(0,0,'BẢNG CHI TIẾT CHẤM CÔNG',S.title);
+  m(1,0,1,15); sc(1,0,`Mã nhân viên: ${emp.msnv}   Tên nhân viên: ${emp.name}   Bộ phận: ${emp.dept}`,S.info);
+
+  m(2,0,2,1); sc(2,0,'Ngày thường',S.hdrL);
+  m(3,0,3,1); sc(3,0,'Cuối tuần',  S.hdrL);
+  m(4,0,4,1); sc(4,0,'TỔNG',       S.hdrL);
+  sc(2,2,wDays,S.val);sc(2,3,wHrs,S.val);
+  sc(3,2,0,S.val);    sc(3,3,0,S.val);
+  sc(4,2,wDays,S.val);sc(4,3,wHrs,S.val);
+  m(2,4,4,4);sc(2,4,'',{});
+  m(2,5,2,6);sc(2,5,'Tăng ca 1',S.hdr);
+  m(3,5,3,6);sc(3,5,'Tăng ca 2',S.hdr);
+  m(4,5,4,6);sc(4,5,'Tăng ca 3',S.hdr);
+  sc(2,7,0,S.val);sc(3,7,0,S.val);sc(4,7,0,S.val);
+  m(2,8,4,8);sc(2,8,'',{});
+  m(2,9,2,11);sc(2,9,'Đi trễ',S.hdrL);
+  m(3,9,3,10);sc(3,9,'Số lần',S.val); sc(3,11,0,S.val);
+  m(4,9,4,10);sc(4,9,'Số phút',S.val);sc(4,11,0,S.val);
+  m(2,12,4,12);sc(2,12,'',{});
+  m(2,13,2,15);sc(2,13,'Về sớm',S.hdrL);
+  m(3,13,3,14);sc(3,13,'Số lần',S.val); sc(3,15,0,S.val);
+  m(4,13,4,14);sc(4,13,'Số phút',S.val);sc(4,15,0,S.val);
+
+  m(5,0,7,0); sc(5,0,'',{});
+  m(5,1,5,14);sc(5,1,'Các loại vắng',S.hdr);
+  m(5,15,7,15);sc(5,15,'',{});
+  const AT=['V','OM','TS','Po/2','PN/2','P','PN','CO','CD','H','CT','L'];
+  const AC={PN:pn,L:l};
+  for(let i=0;i<AT.length;i++){sc(6,1+i,AT[i],S.hdr);sc(7,1+i,AC[AT[i]]||0,S.val)}
+
+  m(8,0,8,15);sc(8,0,'Chi tiết',S.hdr);
+  const singles=[[0,'Ngày'],[1,'Thứ'],[8,'Trễ'],[9,'Sớm'],[10,'Công'],[11,'T.Giờ'],[12,'T.Ca1'],[13,'T.Ca2'],[14,'T.Ca3'],[15,'Nơi làm việc']];
+  for(const[c,lbl]of singles){m(9,c,10,c);sc(9,c,lbl,S.hdr);sc(10,c,'',S.hdr)}
+  for(const[c1,c2,lbl]of[[2,3,'1'],[4,5,'2'],[6,7,'3']]){
+    m(9,c1,9,c2);sc(9,c1,lbl,S.hdr);sc(10,c1,'Vào',S.hdr);sc(10,c2,'Ra',S.hdr);
+  }
+
+  for(let d=1;d<=nDays;d++){
+    const r=10+d,raw=emp.daily[d],dw=getDow(year,month,d);
+    const isCN=dw==='CN',s2=isCN?S.cn:S.val;
+    sc(r,0,`${String(d).padStart(2,'0')}/${String(month).padStart(2,'0')}/${year}`,s2);
+    sc(r,1,dw,s2);
+    if(isWork(raw)){const[ci,co]=randTime();sc(r,2,ci,s2);sc(r,3,co,s2);sc(r,10,1,s2);sc(r,11,8,s2)}
+    else{sc(r,2,'',s2);sc(r,3,'',s2);sc(r,10,0,s2);sc(r,11,0,s2)}
+    sc(r,4,'',s2);sc(r,5,'',s2);sc(r,6,'',s2);sc(r,7,'',s2);
+    sc(r,8,0,s2);sc(r,9,0,s2);sc(r,12,0,s2);sc(r,13,0,s2);sc(r,14,0,s2);sc(r,15,'',s2);
+  }
+
+  const sigR=10+nDays+3,nameR=10+nDays+6;
+  m(sigR,9,sigR,12);   sc(sigR, 9,'Kí tên',  {font:B,alignment:CTR});
+  m(nameR,9,nameR,12); sc(nameR,9,emp.name,   {font:B,alignment:CTR});
+
+  // Phủ border lên toàn bộ vùng nội dung (kể cả ô trống/merged)
+  const lastDataRow = 10 + nDays;
+  for(let r=0;r<=lastDataRow;r++){
+    for(let c=0;c<=15;c++){
+      const addr=XLSX.utils.encode_cell({r,c});
+      if(!ws[addr]){ws[addr]={v:'',t:'s',s:{border:BRD}}}
+      else{ws[addr].s=ws[addr].s||{};ws[addr].s.border=BRD}
+    }
+  }
+
+  ws['!ref']    =XLSX.utils.encode_range({s:{r:0,c:0},e:{r:nameR,c:15}});
+  ws['!merges'] =mg;
+  ws['!cols']   =[{wch:13},{wch:5},{wch:7},{wch:7},{wch:7},{wch:7},{wch:7},{wch:7},{wch:5},{wch:5},{wch:5},{wch:6},{wch:6},{wch:6},{wch:6},{wch:14}];
+  return ws;
+}
+
+// ═══ INIT ══════════════════════════════════════════════════════════
+(function(){
+  const now=new Date();
+  document.getElementById('mMonth').value=now.getMonth()+1;
+  document.getElementById('mYear').value=now.getFullYear();
+  const meta=getMeta();
+  initCal(meta,0);
+  updateHint(meta);
+})();
+</script>
+</body>
+</html>

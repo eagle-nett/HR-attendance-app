@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Phiếu Chấm Công DAT</title>
+<title>Chấm Công LHH</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -63,16 +63,22 @@ h1{font-size:22px;color:#1a202c;margin-bottom:6px}
 .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
 .cal-th{text-align:center;font-size:11px;font-weight:700;padding:5px 0;color:#718096}
 .cal-th.cn-th{color:#e53e3e}
-.cal-day{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;border-radius:8px;cursor:pointer;transition:background .12s,border .12s;border:2px solid transparent;user-select:none}
+.cal-day{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:600;border-radius:8px;cursor:pointer;transition:background .12s,border .12s;border:2px solid transparent;user-select:none;line-height:1.2}
+.cal-day small{font-size:9px;font-weight:500;line-height:1;opacity:.85}
 .cal-day.work{background:#c6f6d5;color:#22543d;border-color:#9ae6b4}
 .cal-day.work:hover{background:#9ae6b4}
+.cal-day.half{background:#fefcbf;color:#744210;border-color:#f6e05e}
+.cal-day.half:hover{background:#fef08a}
+.cal-day.ot{background:#bee3f8;color:#2c5282;border-color:#63b3ed}
+.cal-day.ot:hover{background:#90cdf4}
 .cal-day.off{background:#fff5f5;color:#c53030;border-color:#fed7d7}
 .cal-day.off:hover{background:#fed7d7}
 .cal-day.cn{background:#edf2f7;color:#a0aec0;cursor:default;border-color:#e2e8f0}
 .cal-day.empty{background:none;cursor:default;border:none}
-.cal-legend{display:flex;gap:14px;font-size:11px;color:#718096;margin-top:8px}
+.cal-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:11px;color:#718096;margin-top:8px}
 .cal-legend span{display:flex;align-items:center;gap:5px}
 .ldot{width:10px;height:10px;border-radius:3px;display:inline-block}
+.cal-tip{font-size:11px;color:#a0aec0;margin-top:6px;line-height:1.5}
 .cal-section{margin-bottom:16px}
 
 /* Work days input row */
@@ -225,10 +231,13 @@ h1{font-size:22px;color:#1a202c;margin-bottom:6px}
       </div>
       <div class="cal-grid" id="calGrid"></div>
       <div class="cal-legend">
-        <span><span class="ldot" style="background:#9ae6b4;border:1.5px solid #68d391"></span>Đi làm</span>
+        <span><span class="ldot" style="background:#9ae6b4;border:1.5px solid #68d391"></span>Đủ công (8h)</span>
+        <span><span class="ldot" style="background:#fef08a;border:1.5px solid #f6e05e"></span>Nửa ngày (0.5)</span>
+        <span><span class="ldot" style="background:#90cdf4;border:1.5px solid #63b3ed"></span>Tăng ca (&gt;8h)</span>
         <span><span class="ldot" style="background:#fed7d7;border:1.5px solid #fc8181"></span>Nghỉ</span>
         <span><span class="ldot" style="background:#edf2f7;border:1.5px solid #cbd5e0"></span>Chủ nhật</span>
       </div>
+      <div class="cal-tip">💡 Click 1 lần: nghỉ→8h→nửa ngày→nghỉ &nbsp;|&nbsp; Shift+click ngày làm: thêm/bớt giờ tăng ca</div>
     </div>
 
     <button class="btn btn-outline" onclick="addEmp()">➕ Thêm vào danh sách</button>
@@ -287,16 +296,19 @@ function readFile(file){
       const res=parseInput(wb);
       EMP=res.employees;META=res.meta;
       if(!EMP.length){setSt('uSt','⚠️ Không đọc được nhân viên. Kiểm tra format file.','err');return}
-      showPreview();
+      showPreview(res.hasTc,res.tcSheetName);
       setSt('uSt','','');
     }catch(err){setSt('uSt','❌ Lỗi: '+err.message,'err');console.error(err)}
   };
   r.readAsArrayBuffer(file);
 }
 
-function showPreview(){
+function showPreview(hasTc,tcName){
   const{month,year}=META;
-  document.getElementById('previewTitle').innerHTML=`✅ Đọc được <strong>${EMP.length} nhân viên</strong> — Tháng ${month}/${year}`;
+  const tcBadge=hasTc
+    ?` &nbsp;<span style="background:#bee3f8;color:#2c5282;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700">✔ Đã gộp tăng ca (${tcName})</span>`
+    :'';
+  document.getElementById('previewTitle').innerHTML=`✅ Đọc được <strong>${EMP.length} nhân viên</strong> — Tháng ${month}/${year}${tcBadge}`;
   document.getElementById('empList').innerHTML=EMP.map((e,i)=>
     `<li><span style="color:#a0aec0;min-width:22px">${i+1}.</span>
      <span class="badge badge-id">${e.msnv}</span>
@@ -315,12 +327,8 @@ function generateUpload(){
   setTimeout(()=>{
     try{
       const wb=XLSX.utils.book_new();
-      const seen={};
-      for(const emp of EMP){
-        const base=emp.name.replace(/[\\/*?\[\]:]/g,'').substring(0,28);
-        const idx=(seen[base]=(seen[base]||0)+1);
-        XLSX.utils.book_append_sheet(wb,makeSlip(emp,META.month,META.year,shift),idx===1?base:`${base}(${idx})`);
-      }
+      const outWs=buildAllSlips(EMP,META.month,META.year,shift);
+      XLSX.utils.book_append_sheet(wb,outWs,'Phiếu chấm công');
       const m=String(META.month).padStart(2,'0');
       XLSX.writeFile(wb,`phieu_cham_cong_T${m}_${META.year}.xlsx`);
       setSt('uSt',`✅ Đã tạo <strong>${EMP.length} phiếu</strong> — file đã tải xuống!`,'ok');
@@ -330,8 +338,9 @@ function generateUpload(){
 }
 
 // ═══ PARSE INPUT ═══════════════════════════════════════════════════
-function parseInput(wb){
-  const ws=wb.Sheets[wb.SheetNames[0]];
+
+// Parse một sheet (BCC hoặc TC1 — cùng cấu trúc cột)
+function parseSheet(ws){
   const range=XLSX.utils.decode_range(ws['!ref']);
   const cv=(r,c)=>{const cell=ws[XLSX.utils.encode_cell({r,c})];return cell?cell.v:null};
 
@@ -346,7 +355,7 @@ function parseInput(wb){
     }
   }
 
-  // Tìm cột ngày từ hàng "Thứ" (T4,T5...CN) — không dùng date-parsing (tránh lỗi timezone)
+  // Tìm cột ngày từ hàng "Thứ" — tránh lỗi timezone
   const DOW_SET=new Set(['T2','T3','T4','T5','T6','T7','CN']);
   let firstDayCol=-1;
   for(let c=3;c<=Math.min(range.e.c,15);c++){
@@ -384,6 +393,46 @@ function parseInput(wb){
   return{employees,meta:{month,year}};
 }
 
+// Parse toàn bộ workbook: tìm sheet BCC + TC1 rồi gộp giờ tăng ca
+function parseInput(wb){
+  // Tìm sheet BCC (ưu tiên tên có 'BCC', fallback sheet đầu)
+  const bccIdx=Math.max(0, wb.SheetNames.findIndex(n=>/bcc/i.test(n)));
+  // Tìm sheet TC (tên chứa 'TC', không phải BCC)
+  const tcIdx=wb.SheetNames.findIndex((n,i)=>i!==bccIdx&&/^tc/i.test(n));
+
+  const result=parseSheet(wb.Sheets[wb.SheetNames[bccIdx]]);
+  result.hasTc=false;
+
+  if(tcIdx>=0){
+    try{
+      const tcData=parseSheet(wb.Sheets[wb.SheetNames[tcIdx]]);
+      // Tạo map MSNV → daily TC
+      const tcMap={};
+      for(const e of tcData.employees)tcMap[e.msnv]=e.daily;
+
+      const nDays=new Date(result.meta.year,result.meta.month,0).getDate();
+      for(const emp of result.employees){
+        const otDay=tcMap[emp.msnv];
+        if(!otDay)continue;
+        for(let d=1;d<=nDays;d++){
+          const otH=parseFloat(otDay[d])||0;
+          if(otH<=0)continue;
+          const baseH=parseFloat(emp.daily[d])||0;
+          if(baseH>0){
+            // Cộng giờ tăng ca vào ngày đó: 8 + 2 = 10
+            emp.daily[d]=baseH+otH;
+          }
+          // Nếu base=null (CN/nghỉ) thì bỏ qua dữ liệu TC
+        }
+      }
+      result.hasTc=true;
+      result.tcSheetName=wb.SheetNames[tcIdx];
+    }catch(e){console.warn('Lỗi đọc TC sheet:',e)}
+  }
+
+  return result;
+}
+
 // ═══ MANUAL TAB ════════════════════════════════════════════════════
 function getMeta(){
   return{month:parseInt(document.getElementById('mMonth').value),
@@ -408,52 +457,94 @@ function updateHint(meta){
   document.getElementById('wdHint').textContent=`(tối đa ${mx} ngày trong tháng)`;
 }
 
-// Phân bổ ngày: lấy từ đầu tháng, né Chủ nhật
+// calSt[d]: 'cn' | 0 (nghỉ) | 0.5 (nửa ngày) | 8 (đủ công) | >8 (tăng ca)
+
+function dayClass(v){
+  if(v==='cn')return'cn';
+  if(!v||v===0)return'off';
+  if(v===0.5)return'half';
+  if(v===8)return'work';
+  return'ot'; // >8
+}
+function dayInner(d,v){
+  if(!v||v===0||v==='cn')return d;
+  if(v===0.5)return`${d}<br><small>½</small>`;
+  if(v===8)return d;
+  return`${d}<br><small>+${v-8}h</small>`;
+}
+
+// Phân bổ ngày: lấy từ đầu tháng, né Chủ nhật (mặc định 8h/ngày)
 function initCal(meta,workDays){
   const{month,year}=meta,nDays=new Date(year,month,0).getDate();
   calSt={};let filled=0;
   for(let d=1;d<=nDays;d++){
     const dw=getDow(year,month,d);
     if(dw==='CN')calSt[d]='cn';
-    else if(filled<workDays){calSt[d]='work';filled++}
-    else calSt[d]='off';
+    else if(filled<workDays){calSt[d]=8;filled++}
+    else calSt[d]=0;
   }
   renderCal(meta);
 }
 
 function renderCal(meta){
   const{month,year}=meta,nDays=new Date(year,month,0).getDate();
-  // T2=col0...CN=col6 | JS getDay(): 0=Sun,1=Mon,...,6=Sat
   const jsToCol=[6,0,1,2,3,4,5];
   const offset=jsToCol[new Date(year,month-1,1).getDay()];
-
   let html='';
   for(const[lbl,cls]of[['T2',''],['T3',''],['T4',''],['T5',''],['T6',''],['T7',''],['CN','cn-th']])
     html+=`<div class="cal-th ${cls}">${lbl}</div>`;
   for(let i=0;i<offset;i++)html+='<div class="cal-day empty"></div>';
   for(let d=1;d<=nDays;d++){
-    const s=calSt[d]||'off';
-    html+=`<div class="cal-day ${s}" id="cd${d}" onclick="toggleDay(${d})">${d}</div>`;
+    const v=calSt[d]??0,cls=dayClass(v),inner=dayInner(d,v);
+    html+=`<div class="cal-day ${cls}" id="cd${d}" onclick="clickDay(${d},event)">${inner}</div>`;
   }
   document.getElementById('calGrid').innerHTML=html;
   updateCalCounts();
 }
 
-function toggleDay(d){
+// Click: cycle off(0)→8→0.5→0 | Shift+click: tăng/giảm giờ tăng ca
+function clickDay(d,e){
   if(calSt[d]==='cn')return;
-  calSt[d]=calSt[d]==='work'?'off':'work';
-  const el=document.getElementById('cd'+d);
-  if(el)el.className='cal-day '+calSt[d];
+  const cur=calSt[d]??0;
+  if(e.shiftKey){
+    // Shift+click: thêm 1h tăng ca (8→9→10→...→14→8)
+    if(cur>=8&&cur<14)calSt[d]=cur+1;
+    else if(cur>=14)calSt[d]=8; // reset về đủ công
+    else calSt[d]=8; // nếu đang nghỉ/nửa ngày → đủ công trước
+  } else {
+    // Vòng: 0→8→0.5→0
+    if(!cur||cur===0)calSt[d]=8;
+    else if(cur===8)calSt[d]=0.5;
+    else calSt[d]=0; // 0.5 hoặc >8 → về 0
+  }
+  const v=calSt[d]??0,el=document.getElementById('cd'+d);
+  if(el){el.className='cal-day '+dayClass(v);el.innerHTML=dayInner(d,v)}
   updateCalCounts();
-  // Sync input
-  document.getElementById('mWd').value=Object.values(calSt).filter(v=>v==='work').length;
+  syncWdInput();
+}
+
+function syncWdInput(){
+  // Tính công (0.5 và 1, không tính >8 riêng)
+  let total=0;
+  for(const v of Object.values(calSt)){
+    if(v==='cn'||!v||v===0)continue;
+    total+=(v===0.5?0.5:1);
+  }
+  document.getElementById('mWd').value=total;
 }
 
 function updateCalCounts(){
-  const vals=Object.values(calSt);
-  const wc=vals.filter(v=>v==='work').length,oc=vals.filter(v=>v==='off').length;
-  document.getElementById('calWork').textContent=wc+' ngày làm';
-  document.getElementById('calOff' ).textContent=oc+' ngày nghỉ';
+  let work=0,off=0,ot=0;
+  for(const[d,v]of Object.entries(calSt)){
+    if(v==='cn')continue;
+    if(!v||v===0)off++;
+    else if(v===0.5){work+=0.5}
+    else if(v===8)work++;
+    else{work++;ot++}
+  }
+  document.getElementById('calWork').textContent=
+    work+' ngày làm'+(ot?` (${ot} tăng ca)`:'');
+  document.getElementById('calOff').textContent=off+' ngày nghỉ';
 }
 
 function addEmp(){
@@ -466,9 +557,12 @@ function addEmp(){
 
   const nDays=new Date(meta.year,meta.month,0).getDate();
   const daily={};
-  for(let d=1;d<=nDays;d++)daily[d]=calSt[d]==='work'?8:null;
-
-  const wc=Object.values(calSt).filter(v=>v==='work').length;
+  for(let d=1;d<=nDays;d++){
+    const v=calSt[d]??0;
+    daily[d]=(v==='cn'||v===0)?null:v; // 0.5, 8, 10, 12...
+  }
+  let wc=0;
+  for(const v of Object.values(calSt)){if(v&&v!=='cn'&&v>0)wc+=(v===0.5?0.5:1)}
   manEmps.push({msnv,name,dept,shift,daily,meta});
   renderManList();
   document.getElementById('mEmpSection').style.display='';
@@ -485,7 +579,7 @@ function renderManList(){
   document.getElementById('mEmpCount').textContent=manEmps.length;
   const shiftTxt=s=>s==='8h00'?'8:00–17:00':'7:30–16:30';
   document.getElementById('mEmpList').innerHTML=manEmps.map((e,i)=>{
-    const wc=Object.values(e.daily).filter(v=>v===8).length;
+    let wc=0;for(const v of Object.values(e.daily)){const h=parseFloat(v)||0;if(h>0)wc+=(h<=4?0.5:1)}
     return`<div class="m-emp-item" id="emp-item-${i}">
       <span class="badge badge-id">${e.msnv}</span>
       <span class="ename">${e.name}</span>
@@ -506,16 +600,17 @@ function editEmp(i){
   document.getElementById('mDept' ).value=e.dept;
   document.querySelector(`input[name="mShift"][value="${e.shift}"]`).checked=true;
 
-  // Khôi phục lịch từ daily
+  // Khôi phục lịch từ daily (giữ nguyên số giờ)
   const{month,year}=e.meta,nDays=new Date(year,month,0).getDate();
   calSt={};
   for(let d=1;d<=nDays;d++){
     const dw=getDow(year,month,d);
     if(dw==='CN')calSt[d]='cn';
-    else calSt[d]=e.daily[d]===8?'work':'off';
+    else calSt[d]=e.daily[d]??0; // 0, 0.5, 8, 10...
   }
   renderCal({month,year});
-  const wc=Object.values(e.daily).filter(v=>v===8).length;
+  let wc=0;
+  for(const v of Object.values(e.daily))if(v&&v>0)wc+=(v===0.5?0.5:1);
   document.getElementById('mWd').value=wc;
   updateHint({month,year});
 
@@ -542,13 +637,10 @@ function generateManual(){
   setTimeout(()=>{
     try{
       const wb=XLSX.utils.book_new();
-      const seen={};
       const{month,year}=manEmps[0].meta;
-      for(const emp of manEmps){
-        const base=emp.name.replace(/[\\/*?\[\]:]/g,'').substring(0,28);
-        const idx=(seen[base]=(seen[base]||0)+1);
-        XLSX.utils.book_append_sheet(wb,makeSlip(emp,emp.meta.month,emp.meta.year,emp.shift),idx===1?base:`${base}(${idx})`);
-      }
+      // Manual mode: mỗi nhân viên có thể khác ca/tháng/năm → pass null, buildAllSlips sẽ lấy từ emp
+      const outWs=buildAllSlips(manEmps,null,null,null);
+      XLSX.utils.book_append_sheet(wb,outWs,'Phiếu chấm công');
       const m=String(month).padStart(2,'0');
       XLSX.writeFile(wb,`phieu_cham_cong_T${m}_${year}.xlsx`);
       setSt('mSt',`✅ Đã tạo <strong>${manEmps.length} phiếu</strong> — file đã tải xuống!`,'ok');
@@ -556,31 +648,73 @@ function generateManual(){
   },80);
 }
 
+// ═══ BUILD ALL SLIPS (1 sheet, cách nhau 15 dòng) ══════════════════
+function buildAllSlips(emps, defMonth, defYear, defShift){
+  const ws={};
+  ws['!merges']=[];
+  ws['!cols']=[{wch:13},{wch:5},{wch:7},{wch:7},{wch:7},{wch:7},{wch:7},{wch:7},{wch:5},{wch:5},{wch:5},{wch:6},{wch:6},{wch:6},{wch:6},{wch:14}];
+
+  let rowOffset=0,lastRow=0;
+  for(const emp of emps){
+    const mo=(emp.meta&&emp.meta.month)||defMonth;
+    const yr=(emp.meta&&emp.meta.year )||defYear;
+    const sh=emp.shift||defShift||'7h30';
+    const nameR=makeSlip(emp,mo,yr,sh,ws,rowOffset);
+    lastRow=rowOffset+nameR;
+    rowOffset+=nameR+1+15; // 15 dòng trắng giữa các phiếu
+  }
+  ws['!ref']=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:lastRow,c:15}});
+  return ws;
+}
+
 // ═══ MAKE SLIP ═════════════════════════════════════════════════════
-function makeSlip(emp,month,year,shift){
+// Viết phiếu của 1 nhân viên vào ws tại rowOffset, trả về nameR (chiều cao tương đối)
+function makeSlip(emp,month,year,shift,ws,rowOffset){
+  ws=ws||{};
+  rowOffset=rowOffset||0;
   shift=shift||'7h30';
   const nDays=new Date(year,month,0).getDate();
 
-  const randTime=()=>{
-    if(shift==='8h00'){
-      return[`07:${String(50+Math.floor(Math.random()*10)).padStart(2,'0')}`,
-             `17:${String(Math.floor(Math.random()*11)).padStart(2,'0')}`];
-    }
-    return[`07:${String(20+Math.floor(Math.random()*10)).padStart(2,'0')}`,
-           `16:${String(30+Math.floor(Math.random()*11)).padStart(2,'0')}`];
-  };
-
-  const isWork=v=>{
-    if(v===null||v===undefined)return false;
+  // Phân tích giá trị ô: trả về số giờ thực tế
+  // 0.5 → nửa ngày (4h) | 8 → đủ công | 10 → 8h + 2h tăng ca
+  const parseHours=v=>{
+    if(v===null||v===undefined)return 0;
     const n=typeof v==='number'?v:parseFloat(String(v).trim());
-    return!isNaN(n)&&n>0;
+    if(isNaN(n)||n<=0)return 0;
+    return n===0.5?4:n; // 0.5 ngày công = 4 tiếng
   };
 
-  let wDays=0,wHrs=0,pn=0,l=0;
+  // Giờ vào/ra theo ca và số giờ làm thực tế
+  const randTime=(hours)=>{
+    const isHalf=hours<=4;
+    const ot=Math.max(0,hours-8); // giờ tăng ca
+    let ciMbase,coH,coMbase;
+    if(shift==='8h00'){ciMbase=50;coH=17;coMbase=0}
+    else              {ciMbase=20;coH=16;coMbase=30}
+    const ciM=ciMbase+Math.floor(Math.random()*10);
+    const ciStr=`07:${String(ciM).padStart(2,'0')}`;
+    let outH,outM;
+    if(isHalf){
+      // Nửa ngày: ra lúc ~11h20–11h40 (7h30 ca) hoặc ~11h50–12h00 (8h ca)
+      outH=11;outM=(shift==='8h00'?50:20)+Math.floor(Math.random()*15);
+      if(outM>=60){outH++;outM-=60}
+    } else {
+      outH=coH+Math.floor(ot);
+      outM=coMbase+Math.floor(Math.random()*11);
+      if(outM>=60){outH++;outM-=60}
+    }
+    return[ciStr,`${String(outH).padStart(2,'0')}:${String(outM).padStart(2,'0')}`];
+  };
+
+  let wDays=0,wHrs=0,tcHrs=0,pn=0,l=0;
   for(let d=1;d<=nDays;d++){
     const v=emp.daily[d],s=v!=null?String(v).trim():'';
-    if(isWork(v)){wDays++;wHrs+=8}
-    else if(s==='PN')pn++;
+    const h=parseHours(v);
+    if(h>0){
+      wDays+=(h<=4?0.5:1);   // nửa ngày = 0.5 công
+      wHrs+=h;
+      tcHrs+=Math.max(0,h-8); // giờ tăng ca
+    } else if(s==='PN')pn++;
     else if(s==='L') l++;
   }
 
@@ -597,45 +731,46 @@ function makeSlip(emp,month,year,shift){
     cn   :{fill:{fgColor:{rgb:'C0C0C0'}},alignment:CTR,border:BRD},
   };
 
-  const ws={},mg=[];
-  const sc=(r,c,v,s)=>{ws[XLSX.utils.encode_cell({r,c})]={v:v??'',t:typeof v==='number'?'n':'s',s:s||{}}};
-  const m=(r1,c1,r2,c2)=>mg.push({s:{r:r1,c:c1},e:{r:r2,c:c2}});
+  // sc và mg đều offset theo rowOffset
+  const sc=(r,c,v,s)=>{ws[XLSX.utils.encode_cell({r:r+rowOffset,c})]={v:v??'',t:typeof v==='number'?'n':'s',s:s||{}}};
+  const localMg=[];
+  const mg=(r1,c1,r2,c2)=>localMg.push({s:{r:r1+rowOffset,c:c1},e:{r:r2+rowOffset,c:c2}});
 
-  m(0,0,0,15); sc(0,0,'BẢNG CHI TIẾT CHẤM CÔNG',S.title);
-  m(1,0,1,15); sc(1,0,`Mã nhân viên: ${emp.msnv}   Tên nhân viên: ${emp.name}   Bộ phận: ${emp.dept}`,S.info);
+  mg(0,0,0,15); sc(0,0,'BẢNG CHI TIẾT CHẤM CÔNG',S.title);
+  mg(1,0,1,15); sc(1,0,`Mã nhân viên: ${emp.msnv}   Tên nhân viên: ${emp.name}   Bộ phận: ${emp.dept}`,S.info);
 
-  m(2,0,2,1); sc(2,0,'Ngày thường',S.hdrL);
-  m(3,0,3,1); sc(3,0,'Cuối tuần',  S.hdrL);
-  m(4,0,4,1); sc(4,0,'TỔNG',       S.hdrL);
+  mg(2,0,2,1); sc(2,0,'Ngày thường',S.hdrL);
+  mg(3,0,3,1); sc(3,0,'Cuối tuần',  S.hdrL);
+  mg(4,0,4,1); sc(4,0,'TỔNG',       S.hdrL);
   sc(2,2,wDays,S.val);sc(2,3,wHrs,S.val);
   sc(3,2,0,S.val);    sc(3,3,0,S.val);
   sc(4,2,wDays,S.val);sc(4,3,wHrs,S.val);
-  m(2,4,4,4);sc(2,4,'',{});
-  m(2,5,2,6);sc(2,5,'Tăng ca 1',S.hdr);
-  m(3,5,3,6);sc(3,5,'Tăng ca 2',S.hdr);
-  m(4,5,4,6);sc(4,5,'Tăng ca 3',S.hdr);
-  sc(2,7,0,S.val);sc(3,7,0,S.val);sc(4,7,0,S.val);
-  m(2,8,4,8);sc(2,8,'',{});
-  m(2,9,2,11);sc(2,9,'Đi trễ',S.hdrL);
-  m(3,9,3,10);sc(3,9,'Số lần',S.val); sc(3,11,0,S.val);
-  m(4,9,4,10);sc(4,9,'Số phút',S.val);sc(4,11,0,S.val);
-  m(2,12,4,12);sc(2,12,'',{});
-  m(2,13,2,15);sc(2,13,'Về sớm',S.hdrL);
-  m(3,13,3,14);sc(3,13,'Số lần',S.val); sc(3,15,0,S.val);
-  m(4,13,4,14);sc(4,13,'Số phút',S.val);sc(4,15,0,S.val);
+  mg(2,4,4,4);sc(2,4,'',{});
+  mg(2,5,2,6);sc(2,5,'Tăng ca 1',S.hdr);
+  mg(3,5,3,6);sc(3,5,'Tăng ca 2',S.hdr);
+  mg(4,5,4,6);sc(4,5,'Tăng ca 3',S.hdr);
+  sc(2,7,tcHrs,S.val);sc(3,7,0,S.val);sc(4,7,0,S.val);
+  mg(2,8,4,8);sc(2,8,'',{});
+  mg(2,9,2,11);sc(2,9,'Đi trễ',S.hdrL);
+  mg(3,9,3,10);sc(3,9,'Số lần',S.val); sc(3,11,0,S.val);
+  mg(4,9,4,10);sc(4,9,'Số phút',S.val);sc(4,11,0,S.val);
+  mg(2,12,4,12);sc(2,12,'',{});
+  mg(2,13,2,15);sc(2,13,'Về sớm',S.hdrL);
+  mg(3,13,3,14);sc(3,13,'Số lần',S.val); sc(3,15,0,S.val);
+  mg(4,13,4,14);sc(4,13,'Số phút',S.val);sc(4,15,0,S.val);
 
-  m(5,0,7,0); sc(5,0,'',{});
-  m(5,1,5,14);sc(5,1,'Các loại vắng',S.hdr);
-  m(5,15,7,15);sc(5,15,'',{});
+  mg(5,0,7,0); sc(5,0,'',{});
+  mg(5,1,5,14);sc(5,1,'Các loại vắng',S.hdr);
+  mg(5,15,7,15);sc(5,15,'',{});
   const AT=['V','OM','TS','Po/2','PN/2','P','PN','CO','CD','H','CT','L'];
   const AC={PN:pn,L:l};
   for(let i=0;i<AT.length;i++){sc(6,1+i,AT[i],S.hdr);sc(7,1+i,AC[AT[i]]||0,S.val)}
 
-  m(8,0,8,15);sc(8,0,'Chi tiết',S.hdr);
+  mg(8,0,8,15);sc(8,0,'Chi tiết',S.hdr);
   const singles=[[0,'Ngày'],[1,'Thứ'],[8,'Trễ'],[9,'Sớm'],[10,'Công'],[11,'T.Giờ'],[12,'T.Ca1'],[13,'T.Ca2'],[14,'T.Ca3'],[15,'Nơi làm việc']];
-  for(const[c,lbl]of singles){m(9,c,10,c);sc(9,c,lbl,S.hdr);sc(10,c,'',S.hdr)}
+  for(const[c,lbl]of singles){mg(9,c,10,c);sc(9,c,lbl,S.hdr);sc(10,c,'',S.hdr)}
   for(const[c1,c2,lbl]of[[2,3,'1'],[4,5,'2'],[6,7,'3']]){
-    m(9,c1,9,c2);sc(9,c1,lbl,S.hdr);sc(10,c1,'Vào',S.hdr);sc(10,c2,'Ra',S.hdr);
+    mg(9,c1,9,c2);sc(9,c1,lbl,S.hdr);sc(10,c1,'Vào',S.hdr);sc(10,c2,'Ra',S.hdr);
   }
 
   for(let d=1;d<=nDays;d++){
@@ -643,30 +778,40 @@ function makeSlip(emp,month,year,shift){
     const isCN=dw==='CN',s2=isCN?S.cn:S.val;
     sc(r,0,`${String(d).padStart(2,'0')}/${String(month).padStart(2,'0')}/${year}`,s2);
     sc(r,1,dw,s2);
-    if(isWork(raw)){const[ci,co]=randTime();sc(r,2,ci,s2);sc(r,3,co,s2);sc(r,10,1,s2);sc(r,11,8,s2)}
-    else{sc(r,2,'',s2);sc(r,3,'',s2);sc(r,10,0,s2);sc(r,11,0,s2)}
+    const h=parseHours(raw);
+    if(h>0){
+      const[ci,co]=randTime(h);
+      const cong=h<=4?0.5:1;
+      const ot=Math.max(0,h-8);
+      sc(r,2,ci,s2);sc(r,3,co,s2);
+      sc(r,10,cong,s2);sc(r,11,h,s2);
+      sc(r,12,ot,s2);
+    } else {
+      sc(r,2,'',s2);sc(r,3,'',s2);sc(r,10,0,s2);sc(r,11,0,s2);sc(r,12,0,s2);
+    }
     sc(r,4,'',s2);sc(r,5,'',s2);sc(r,6,'',s2);sc(r,7,'',s2);
-    sc(r,8,0,s2);sc(r,9,0,s2);sc(r,12,0,s2);sc(r,13,0,s2);sc(r,14,0,s2);sc(r,15,'',s2);
+    sc(r,8,0,s2);sc(r,9,0,s2);sc(r,13,0,s2);sc(r,14,0,s2);sc(r,15,'',s2);
   }
 
   const sigR=10+nDays+3,nameR=10+nDays+6;
-  m(sigR,9,sigR,12);   sc(sigR, 9,'Kí tên',  {font:B,alignment:CTR});
-  m(nameR,9,nameR,12); sc(nameR,9,emp.name,   {font:B,alignment:CTR});
+  mg(sigR,9,sigR,12);   sc(sigR, 9,'Kí tên',  {font:B,alignment:CTR});
+  mg(nameR,9,nameR,12); sc(nameR,9,emp.name,   {font:B,alignment:CTR});
 
-  // Phủ border lên toàn bộ vùng nội dung (kể cả ô trống/merged)
-  const lastDataRow = 10 + nDays;
+  // Phủ border lên toàn bộ vùng nội dung
+  const lastDataRow=10+nDays;
   for(let r=0;r<=lastDataRow;r++){
     for(let c=0;c<=15;c++){
-      const addr=XLSX.utils.encode_cell({r,c});
+      const addr=XLSX.utils.encode_cell({r:r+rowOffset,c});
       if(!ws[addr]){ws[addr]={v:'',t:'s',s:{border:BRD}}}
       else{ws[addr].s=ws[addr].s||{};ws[addr].s.border=BRD}
     }
   }
 
-  ws['!ref']    =XLSX.utils.encode_range({s:{r:0,c:0},e:{r:nameR,c:15}});
-  ws['!merges'] =mg;
-  ws['!cols']   =[{wch:13},{wch:5},{wch:7},{wch:7},{wch:7},{wch:7},{wch:7},{wch:7},{wch:5},{wch:5},{wch:5},{wch:6},{wch:6},{wch:6},{wch:6},{wch:14}];
-  return ws;
+  // Gộp merges vào ws dùng chung
+  if(!ws['!merges'])ws['!merges']=[];
+  ws['!merges'].push(...localMg);
+
+  return nameR; // chiều cao tương đối (để buildAllSlips tính offset)
 }
 
 // ═══ INIT ══════════════════════════════════════════════════════════

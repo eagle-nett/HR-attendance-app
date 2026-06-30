@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chấm Công LHH</title>
+<title>Phiếu Chấm Công LHH</title>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -711,9 +711,9 @@ function makeSlip(emp,month,year,shift,ws,rowOffset){
     const v=emp.daily[d],s=v!=null?String(v).trim():'';
     const h=parseHours(v);
     if(h>0){
-      wDays+=(h<=4?0.5:1);   // nửa ngày = 0.5 công
-      wHrs+=h;
-      tcHrs+=Math.max(0,h-8); // giờ tăng ca
+      wDays+=(h<=4?0.5:1);        // nửa ngày = 0.5 công
+      wHrs+=Math.min(h,8);        // chỉ tính giờ thường (tối đa 8h/ngày), không cộng OT
+      tcHrs+=Math.max(0,h-8);     // giờ tăng ca
     } else if(s==='PN')pn++;
     else if(s==='L') l++;
   }
